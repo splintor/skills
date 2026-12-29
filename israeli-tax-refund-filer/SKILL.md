@@ -167,8 +167,9 @@ Treat any refund over a few thousand ₪ as a red flag to investigate, not a res
 taxable: §88 splits a capital gain into a real part (25%) and an **inflationary part that is exempt**,
 by indexing the original cost to the CPI between purchase and sale. This skill carries no CPI table,
 so `calculate_capital_gains` taxes the nominal gain unless a transaction supplies `real_gain`, and
-flags the result (`basis: "nominal"`). Say plainly that the figure is an estimate and do not present
-it as the refund.
+flags the result (`basis: "nominal"`). On a real 2025 return the indexation was ~6.68% of cost, cutting
+the taxable gain 136,563 → 125,612 and the tax 34,141 → 31,403. Say plainly that the figure is an
+estimate and do not present it as the refund.
 
 **Exception: §102 capital-track sales through a trustee are NOT indexed.** The cost basis is the
 *Income Component* (30-day average price before the grant × shares). It is taxed as work income at the
@@ -350,7 +351,8 @@ between the radio blocks:
 
 **Bookkeeping groups:** `rbl02HanhalatHeshb` ("ניהלתי הנהלת חשבונות") and `rbl02NihulSfarim` ("ניהול
 ספרים") each have a separate **לא רלוונטי** radio whose id has no `_N` suffix, so grouping by suffix
-misses it: `rbl02HanhalatHeshbTmp` and `rbl02NihulSfarimTmp`. Select those. `rbl02BenZugi` is disabled whenever `rbl02DochAl` = joint — its validator will not block.
+misses it: `rbl02HanhalatHeshbTmp` and `rbl02NihulSfarimTmp`. Select those. `rbl02BenZugi` is
+disabled whenever `rbl02DochAl` = joint — its validator will not block.
 
 **Re-verify this whole tab after any portal error or re-entry.** Radio selections are the first
 thing lost when the session hiccups, and they fail silently — the tab still looks filled.
@@ -589,12 +591,15 @@ certificate or טופס 867.
 real gain and produces a phantom refund (see Step 4). On the 1322:
 
 - Code 13 (25%) gets the real gain: the 106's `רווח הון מנייר ערך` line.
-- The sales-turnover field (056/256, see below) gets the total proceeds of **all** the trustee's sales
-  that year, including sales that were 100% work-income component.
+- The sales-turnover field gets the total proceeds of **all** the trustee's sales that year, including
+  sales that were 100% work-income component. Inside the 1322 annex this is field 56 (`txtRhC56`); on
+  the main income tab it is **256** only. Field 056 excludes traded securities and must not get this
+  amount.
 - Withholding is not entered here; it goes in 042 (see *Income tab*).
 
-**Adding an annex:** select `ddlNispach` (60/64/65 are the 1322 tradable-securities annexes), click `btnHosafa`, then open the new
-row via `lnkArichaRH_<n>` (0-based). A 1399י' annex holds **one sale**, so three sales means three annexes.
+**Adding an annex:** select `ddlNispach` (60/64/65 are the 1322 tradable-securities annexes), click
+`btnHosafa`, then open the new row via `lnkArichaRH_<n>` (0-based). A 1399י' annex holds **one
+sale**, so three sales means three annexes.
 
 **1399י' annex form `frmRHseif102_<year>.aspx`** (only when 1399י' really applies, not for the
 public-company sales above):

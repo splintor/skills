@@ -154,11 +154,16 @@ Cross-check two of them against documents you already have, which is cheaper tha
 python3 ~/.claude/skills/israeli-tax-refund-filer/scripts/calculate_tax.py /tmp/tax-parsed-<YEAR>.json /tmp/tax-personal-<YEAR>.json > /tmp/tax-calc-<YEAR>.json
 ```
 
+**If the 106 shows a §102 capital gain**, add its tax (`מס רווח הון מנייר ערך`) to that person's
+`total_tax_withheld` under `aggregated_106` in the parsed JSON before calculating, unless it is already
+included. The parser reads one withholding row per 106, and the calculator credits only that total, so
+otherwise the gain is taxed and its withholding is never credited.
+
 **Sanity-check the result before showing it.** Recompute what the employer should have withheld —
 brackets + surtax on salary alone, minus the credits the 106 says were applied — and compare with
-the 106's actual withholding. An employer's payroll system is right far more often than this
-calculator is; a gap over ~1% means the model is wrong, not the employer. This check is what
-surfaces bracket-table and ceiling errors, which otherwise show up only as an implausibly large
+the 106's withholding **on salary only**, leaving out any §102 capital-gain tax. An employer's payroll
+system is right far more often than this calculator is; a gap over ~1% means the model is wrong, not the
+employer. This check is what surfaces bracket-table and ceiling errors, which otherwise show up only as an implausibly large
 refund.
 
 Treat any refund over a few thousand ₪ as a red flag to investigate, not a result to report.
@@ -167,16 +172,16 @@ Treat any refund over a few thousand ₪ as a red flag to investigate, not a res
 taxable: §88 splits a capital gain into a real part (25%) and an **inflationary part that is exempt**,
 by indexing the original cost to the CPI between purchase and sale. This skill carries no CPI table,
 so `calculate_capital_gains` taxes the nominal gain unless a transaction supplies `real_gain`, and
-flags the result (`basis: "nominal"`). On a real 2025 return the indexation was ~6.68% of cost, cutting
-the taxable gain 136,563 → 125,612 and the tax 34,141 → 31,403. Say plainly that the figure is an
-estimate and do not present it as the refund.
+flags the result (`basis: "nominal"`). Say plainly that the figure is an estimate and do not present it
+as the refund.
 
-**Exception: §102 capital-track sales through a trustee are NOT indexed.** The cost basis is the
-*Income Component* (30-day average price before the grant × shares). It is taxed as work income at the
-sale date and converted at the sale-date exchange rate, and the trustee's statement shows Madad 1.000,
-so there is no inflationary part and the nominal gain **is** the real gain (set `real_gain` equal to
-`gain_loss`). An annex that indexes this cost from the grant date invents an exempt amount and a
-phantom refund; see *Capital-gains annex tab* for the form to use instead.
+**§102 capital-track sales through a trustee: estimate on the nominal gain.** The trustee withholds on
+the nominal gain (its statement shows Madad 1.000), so set `real_gain` equal to `gain_loss`. Whether the
+*Income Component* counts as a cost that can be indexed is not settled in §102, and practitioners
+disagree. The 1399י' annex indexes it anyway once it is entered as the original cost with the grant date:
+on a real 2025 return with three §102 sales that cut the taxable gain 136,563 → 125,612 and the tax
+34,141 → 31,403. The portal computing that figure does not mean the assessor accepts it. Show the user
+both amounts and have them confirm the position with a CPA before filing.
 
 **מס יסף has two tiers and they have different bases.** The 3% applies to *total* taxable income above
 `surtax_threshold`. The extra 2% (`surtax_rate_capital_extra`, from 2025) applies only when
@@ -187,8 +192,8 @@ pins both tiers; run it after touching this logic.
 
 **Estimating the balance due for a surtax filer.** Payroll already withholds the 3% on salary above the
 threshold. What is left is mainly 3% on the capital income stacked above it, plus the shortfall on
-anything withheld at only 25%, minus credits payroll did not give (life insurance 25%, donations 35%)
-and minus excess withholding on 867 certificates. Do not count the same 3% twice. Illustrative: salary
+any income withheld below its own tax rate, minus credits payroll did not give (life insurance 25%,
+donations 35%) and minus excess withholding on 867 certificates. Do not count the same 3% twice. Illustrative: salary
 1,000,000 + capital 200,000 gives surtax of 3% × (1,200,000 − 721,560) = 14,353. Payroll withheld
 3% × (1,000,000 − 721,560) = 8,353, so about 6,000 is still due, before credits.
 
@@ -388,9 +393,17 @@ Fill from the **per-person Form 106 parsed data**, NOT from calculated totals:
 
 **Withholding on a §102 sale goes in 042, once.** The 106 lists the §102 capital-gain tax under field
 042 next to the salary tax. Report the sum of the two in `txt042` and in that spouse's
-`txtMasNuka69Rashum` / `txtMasNuka69Bz`. Field 040 gets only the *other* withholding (867 bank
-certificates, a קופת גמל להשקעה withdrawal), otherwise the §102 tax is counted twice. Form 1322 in the
-portal has no withholding field.
+`txtMasNuka69Rashum` / `txtMasNuka69Bz`. Never repeat it in 040, or it is counted twice.
+Form 1322 in the portal has no withholding field.
+
+**Split the other withholding by income type, certificate by certificate.** One טופס 867 can carry both:
+
+- **043** (`txtMasNuka71Rashum` / `Bz`): tax on interest from deposits and savings plans
+  ([2025 guide, printed pp. 40-41](https://www.gov.il/BlobFolder/generalpage/income-tax-guide-knowyourright/he/Guides_IncomeTax_da-2025.pdf#page=42)).
+- **040** (`txtMasNuka70Rashum` / `Bz`): tax on other income, such as securities gains, dividends or a
+  קופת גמל להשקעה withdrawal.
+
+Check that the two parts add up to the total withheld on each certificate.
 
 #### Filling technique
 - Use JavaScript `el.focus(); el.value = X; el.dispatchEvent(new Event('change', {bubbles: true})); el.blur()` to set values.
@@ -586,10 +599,16 @@ guessing. These statements often print *"cannot be submitted to the Tax Authorit
 for tax return"* — they are fine as working data, but the formal instrument is the trustee's annual
 certificate or טופס 867.
 
-**A §102 capital-track sale of public-company shares goes on Form 1322, not 1399י'.** Per a CPA, use
-`ddlNispach` option **60** (`ניירות ערך סחירים`). Option **53** (`טופס 1399י' - מניות/אופציות לפי סעיף
-102 מסלול הוני`) looks like the match, but it indexes the cost from the grant date, which shrinks the
-real gain and produces a phantom refund (see Step 4). On the 1322:
+**Report a §102 capital-track sale on Form 1399י', `ddlNispach` option 53** (`טופס 1399י' - מניות/אופציות
+לפי סעיף 102 מסלול הוני`). That is the Tax Authority's instruction for a gain the 106 shows at 25%:
+[2025 guide, printed p. 48](https://www.gov.il/BlobFolder/generalpage/income-tax-guide-knowyourright/he/Guides_IncomeTax_da-2025.pdf#page=50) and [circular 3/2020, §2.10](https://www.gov.il/BlobFolder/policy/3-2020-income-tax-inst-/he/Policy_IncomeTaxInst_hor-03-2020.pdf#page=8).
+The annex indexes the cost from the grant date, so settle the nominal-or-indexed question in Step 4 first.
+
+**Alternative: Form 1322, option 60 (`ניירות ערך סחירים`), only if the filer's CPA confirms it.** Form
+1399י' sends traded securities to 1322 in general, and one 2025 return was filed this way on a CPA's
+advice: public-company RSUs, sold through the trustee, with the gain and its tax on the 106. The
+assessment matched that return. Do not extend it to a sale with other paperwork or withholding, such as
+shares moved to a private broker; ask the CPA. Never report the same sale on both forms. On the 1322:
 
 - Code 13 (25%) gets the real gain: the 106's `רווח הון מנייר ערך` line.
 - The sales-turnover field gets the total proceeds of **all** the trustee's sales that year, including
@@ -598,12 +617,11 @@ real gain and produces a phantom refund (see Step 4). On the 1322:
   amount.
 - Withholding is not entered here; it goes in 042 (see *Income tab*).
 
-**Adding an annex:** select `ddlNispach` (60/64/65 are the 1322 tradable-securities annexes), click
-`btnHosafa`, then open the new row via `lnkArichaRH_<n>` (0-based). A 1399י' annex holds **one
+**Adding an annex:** select `ddlNispach` (53 is the §102 annex; 60/64/65 are the 1322
+tradable-securities annexes), click `btnHosafa`, then open the new row via `lnkArichaRH_<n>` (0-based). A 1399י' annex holds **one
 sale**, so three sales means three annexes.
 
-**1399י' annex form `frmRHseif102_<year>.aspx`** (only when 1399י' really applies, not for the
-public-company sales above):
+**1399י' annex form `frmRHseif102_<year>.aspx`:**
 
 | Field | Value |
 |---|---|
@@ -616,7 +634,7 @@ public-company sales above):
 | `txt55` | sale expenses not already deducted from proceeds |
 
 For §102 capital track the **original cost is the income component** already taxed as salary, and this
-form indexes it from `txtTar20` although it should not be indexed.
+form indexes it from `txtTar20` (see Step 4).
 `txtItra` ("יתרת מחיר מקורי") auto-computes — do not type into it.
 
 **Validator types differ per field and `hidHaveErr` will not tell you.** `txt15` and `txt55` are

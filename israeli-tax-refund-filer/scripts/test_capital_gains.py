@@ -6,6 +6,10 @@ Authority's own חישוב (frmResult.aspx): salary 855,764, three §102 sales w
 nominal gain of 136,563 and a real gain of 125,612 after the inflationary split.
 The portal's figures were CG tax 31,403 and surtax 7,794.
 
+These numbers pin the arithmetic for a supplied `real_gain`. They do not show that a
+§102 gain should be indexed: Form 1399י' does it automatically, and the law is unsettled
+(see SKILL.md, Step 4).
+
 Run: python3 scripts/test_capital_gains.py
 """
 from calculate_tax import calculate_capital_gains, load_tax_year_data

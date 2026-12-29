@@ -167,9 +167,15 @@ Treat any refund over a few thousand ₪ as a red flag to investigate, not a res
 taxable: §88 splits a capital gain into a real part (25%) and an **inflationary part that is exempt**,
 by indexing the original cost to the CPI between purchase and sale. This skill carries no CPI table,
 so `calculate_capital_gains` taxes the nominal gain unless a transaction supplies `real_gain`, and
-flags the result (`basis: "nominal"`). On a real 2025 return the indexation was ~6.68% of cost, cutting
-the taxable gain 136,563 → 125,612 and the tax 34,141 → 31,403. Say plainly that the portal's
-`חישוב` is the authoritative figure and do not present the estimate as the refund.
+flags the result (`basis: "nominal"`). Say plainly that the figure is an estimate and do not present
+it as the refund.
+
+**Exception: §102 capital-track sales through a trustee are NOT indexed.** The cost basis is the
+*Income Component* (30-day average price before the grant × shares). It is taxed as work income at the
+sale date and converted at the sale-date exchange rate, and the trustee's statement shows Madad 1.000,
+so there is no inflationary part and the nominal gain **is** the real gain (set `real_gain` equal to
+`gain_loss`). An annex that indexes this cost from the grant date invents an exempt amount and a
+phantom refund; see *Capital-gains annex tab* for the form to use instead.
 
 **מס יסף has two tiers and they have different bases.** The 3% applies to *total* taxable income above
 `surtax_threshold`. The extra 2% (`surtax_rate_capital_extra`, from 2025) applies only when
@@ -177,6 +183,13 @@ the taxable gain 136,563 → 125,612 and the tax 34,141 → 31,403. Say plainly 
 721,560 ₪ ceiling it almost never fires for a salaried filer. Applying it to whatever capital sits
 above the *combined* threshold invented 2,731 ₪ of tax on a real return. `scripts/test_capital_gains.py`
 pins both tiers; run it after touching this logic.
+
+**Estimating the balance due for a surtax filer.** Payroll already withholds the 3% on salary above the
+threshold. What is left is mainly 3% on the capital income stacked above it, plus the shortfall on
+anything withheld at only 25%, minus credits payroll did not give (life insurance 25%, donations 35%)
+and minus excess withholding on 867 certificates. Do not count the same 3% twice. Illustrative: salary
+1,000,000 + capital 200,000 gives surtax of 3% × (1,200,000 − 721,560) = 14,353. Payroll withheld
+3% × (1,000,000 − 721,560) = 8,353, so about 6,000 is still due, before credits.
 
 **Reserve-duty credit points belong to the FOLLOWING tax year.** Under חוק 283 (effective 1.1.2026),
 service in year N grants points in year N+1, and **no points existed for tax year 2025 or earlier**.
@@ -335,12 +348,17 @@ between the radio blocks:
   threshold drives the surtax calculation. The portal may tick the box automatically once income
   fields are filled; verify rather than trust, and re-verify after every save.
 
-**Leave unselected** (business-only, and they offer no "not relevant" option):
-`rbl02HanhalatHeshb` (כפולה/חד-צידית) and `rbl02NihulSfarim` (ממוחשב/ידני). `rbl02BenZugi` is
-disabled whenever `rbl02DochAl` = joint — its validator will not block.
+**Bookkeeping groups:** `rbl02HanhalatHeshb` ("ניהלתי הנהלת חשבונות") and `rbl02NihulSfarim` ("ניהול
+ספרים") each have a separate **לא רלוונטי** radio whose id has no `_N` suffix, so grouping by suffix
+misses it: `rbl02HanhalatHeshbTmp` and `rbl02NihulSfarimTmp`. Select those. `rbl02BenZugi` is disabled whenever `rbl02DochAl` = joint — its validator will not block.
 
 **Re-verify this whole tab after any portal error or re-entry.** Radio selections are the first
 thing lost when the session hiccups, and they fail silently — the tab still looks filled.
+
+**"שליפה משנה קודמת" changes declarations silently.** It can tick the §9(5) disability checkboxes
+(`chkIverONehe`, `chkIverONeheBz`, `chkNeche`) and `chkHevra` (family company), and clear the עולה
+radios. After it runs, enumerate every checked checkbox and every radio group again, and confirm each
+one with the user.
 
 #### Income tab (LinkButton2/4) — field mapping
 Fill from the **per-person Form 106 parsed data**, NOT from calculated totals:
@@ -349,9 +367,9 @@ Fill from the **per-person Form 106 parsed data**, NOT from calculated totals:
 |-------------|-------------|-------------|
 | `txt158` | primary `gross_salary` | Salary — registered spouse |
 | `txt172` | spouse `gross_salary` | Salary — spouse |
-| `txtMasNuka69Rashum` | primary `tax_withheld` | Tax withheld — registered (per-person) |
+| `txtMasNuka69Rashum` | primary `tax_withheld` | Tax withheld — registered (per-person), **including §102 tax** |
 | `txtMasNuka69Bz` | spouse `tax_withheld` | Tax withheld — spouse (per-person) |
-| `txt042` | sum of both | Tax withheld — total salary |
+| `txt042` | sum of both | Tax withheld — total from the 106s, **including §102 tax** |
 | `txtSeif69` | number of 106 forms | Number of Form 106 attached |
 | `txt045` | primary `pension_employee` | Pension employee deposit — registered |
 | `txt086` | spouse `pension_employee` | Pension employee deposit — spouse |
@@ -365,6 +383,12 @@ Fill from the **per-person Form 106 parsed data**, NOT from calculated totals:
 | `txt219` | spouse `keren_hishtalmut_salary` | Keren hishtalmut salary — spouse |
 
 **Critical**: `txt244`/`txt245` (insured income) is the income insured for pension, NOT the gross salary. Use the `insured_income` value from the Form 106 parser.
+
+**Withholding on a §102 sale goes in 042, once.** The 106 lists the §102 capital-gain tax under field
+042 next to the salary tax. Report the sum of the two in `txt042` and in that spouse's
+`txtMasNuka69Rashum` / `txtMasNuka69Bz`. Field 040 gets only the *other* withholding (867 bank
+certificates, a קופת גמל להשקעה withdrawal), otherwise the §102 tax is counted twice. Form 1322 in the
+portal has no withholding field.
 
 #### Filling technique
 - Use JavaScript `el.focus(); el.value = X; el.dispatchEvent(new Event('change', {bubbles: true})); el.blur()` to set values.
@@ -390,15 +414,24 @@ Click `lnkTrumot` (calls `showWizardTrumot('037','237')`) to open the wizard in 
 2. Fill `txt037` (total donations registered spouse) and `txt237` (total donations spouse) inside the wizard iframe.
 3. Click `btnHaba` (Next), then `btnIshur` (Confirm) to transfer values to the main form.
 
+The wizard lists only receipts that institutions transmitted digitally; one showing amount 0 is not
+creditable. `txt037` must be the total of transmitted **plus** untransmitted receipts. Claim donations
+under the spouse who has tax liability; per a CPA, they are not tied to a specific spouse.
+
 **⚠ Donations field clearing bug**: `txt037`/`txt237` are disabled fields that get cleared by ANY postback — including other wizard confirmations and form saves. Always run the donations wizard **last** (after all other wizards), then save **immediately**. After save, verify `txt037` retained its value.
+
+#### Settlement wizard (יישוב מוטב)
+For residents of an eligible settlement, run `showWizardYeshuvim` for **both** spouses. It requires a
+residence start date; an estimate is allowed if the filer has lived there 2+ years before the tax year.
+Ask the user for the date.
 
 #### Recommended fill order
 1. Personal details tab — verify email + phone
 2. General details tab — radio buttons
 3. Income tab — salary, tax, pension, insurance fields
 4. Capital-gains annexes, if `rbl02Hon` = כן — plus `txtNumNispachim`, `txt056`
-5. Children wizard — registered spouse first (`Bzr`), then spouse (`BnBtZug`)
-6. **חישוב** — loop until it returns `frmResult.aspx`; each round may need a fix on any tab
+5. Children wizard — registered spouse first (`Bzr`), then spouse (`BnBtZug`); settlement wizard if relevant
+6. **חישוב** — loop until it reports no more errors; each round may need a fix on any tab
 7. Donations wizard — **always last** (values clear on any postback)
 8. Save immediately after donations, then **stop touching the form**
 
@@ -453,6 +486,10 @@ verdict disappears with no trace and the run looks clean:
 pg.on("dialog", lambda d: (captured.append(d.message), d.accept()))
 pg.eval_on_selector('#btnBdikatTofes', "e=>e.click()")
 ```
+
+**Never call `checkForm()` / `checkForm1301` from JS to "test" the page.** It passes, then runs
+`enabledBtn()`, which leaves `#divBtns` disabled until the next postback, so every toolbar button is
+dead, שידור included. If you already called it, reload the page.
 
 **Read the verdict from the hidden state, not from scraped page text:**
 
@@ -511,6 +548,17 @@ as the `chkHacnasaHayevet` checkbox.
 the file-opening declaration. Do not submit 5329 or send the user to an office preemptively — the
 פנייה is often sufficient, and filing the wrong instrument creates its own cleanup.
 
+#### When the file is registered as self-employed
+
+A salaried filer's תיק may still be registered as independent ("התיק הינו תיק עצמאי…"). Then:
+
+- The portal demands `0` in 150 and 170, and after that `0` in 186/187 ("בעת שידור שדה 150, חובה לשדר
+  שדה 186 ניתן לשדר עם אפס").
+- If the registry holds a business address (`txtKtovetEsek` is disabled), `txtShemEsek` is mandatory and
+  חישוב keeps bouncing to the personal tab until it is filled. Ask the user what to enter.
+- At שידור, a "רגע לפני השידור" screen lists a missing 1320 annex. For a salaried filer with no business
+  that year, a CPA advised continuing without it (המשך לשידור). That click is the user's, never yours.
+
 #### Capital-gains annex tab
 
 Answering `rbl02Hon` = כן makes a **רווח הון** tab appear (`LinkButton4`) that was not in the tab strip
@@ -535,11 +583,21 @@ guessing. These statements often print *"cannot be submitted to the Tax Authorit
 for tax return"* — they are fine as working data, but the formal instrument is the trustee's annual
 certificate or טופס 867.
 
-**Adding an annex:** select `ddlNispach` (option **53** = `טופס 1399י' - מניות/אופציות לפי סעיף 102
-מסלול הוני`; 60/64/65 are the 1322 tradable-securities annexes), click `btnHosafa`, then open the new
-row via `lnkArichaRH_<n>` (0-based). One annex holds **one sale**, so three sales means three annexes.
+**A §102 capital-track sale of public-company shares goes on Form 1322, not 1399י'.** Per a CPA, use
+`ddlNispach` option **60** (`ניירות ערך סחירים`). Option **53** (`טופס 1399י' - מניות/אופציות לפי סעיף
+102 מסלול הוני`) looks like the match, but it indexes the cost from the grant date, which shrinks the
+real gain and produces a phantom refund (see Step 4). On the 1322:
 
-**Annex form `frmRHseif102_<year>.aspx`:**
+- Code 13 (25%) gets the real gain: the 106's `רווח הון מנייר ערך` line.
+- The sales-turnover field (056/256, see below) gets the total proceeds of **all** the trustee's sales
+  that year, including sales that were 100% work-income component.
+- Withholding is not entered here; it goes in 042 (see *Income tab*).
+
+**Adding an annex:** select `ddlNispach` (60/64/65 are the 1322 tradable-securities annexes), click `btnHosafa`, then open the new
+row via `lnkArichaRH_<n>` (0-based). A 1399י' annex holds **one sale**, so three sales means three annexes.
+
+**1399י' annex form `frmRHseif102_<year>.aspx`** (only when 1399י' really applies, not for the
+public-company sales above):
 
 | Field | Value |
 |---|---|
@@ -551,7 +609,8 @@ row via `lnkArichaRH_<n>` (0-based). One annex holds **one sale**, so three sale
 | `txt20` + `txtTar20` | original cost, and grant/acquisition date |
 | `txt55` | sale expenses not already deducted from proceeds |
 
-For §102 capital track the **original cost is the income component** already taxed as salary.
+For §102 capital track the **original cost is the income component** already taxed as salary, and this
+form indexes it from `txtTar20` although it should not be indexed.
 `txtItra` ("יתרת מחיר מקורי") auto-computes — do not type into it.
 
 **Validator types differ per field and `hidHaveErr` will not tell you.** `txt15` and `txt55` are
@@ -570,8 +629,7 @@ go in 056**; only נספח ג1/ג2 (1322, tradable securities) go in `txt256`.
 
 `btnHishuv` ("חישוב") runs server-side cross-field checks that every tab's בדיקה passes straight
 over, and it reports **one error at a time** as a red `.errfont` banner while `hidHaveErr` stays
-`"false"`. So loop: run חישוב, read the banner, fix, save, run again — until it returns the result
-page (`frmResult.aspx`). Treat a clean בדיקה on all tabs as necessary but nowhere near sufficient.
+`"false"`. So loop: run חישוב, read the banner, fix, save, run again — until no error is left. Treat a clean בדיקה on all tabs as necessary but nowhere near sufficient.
 
 Read the banner with:
 
@@ -602,9 +660,15 @@ index — `do331()` maps `_1`→"1", `_2`→"", `_0`→"2" — so never write th
 field 040 has a total with no split: fill `txtSeif70` (number of certificates attached) and
 `txtMasNuka70Rashum` / `txtMasNuka70Bz`, exactly as row 84 does with `txtSeif69` → `txt042`.
 
-**The result page is the authoritative refund.** `frmResult.aspx` gives מס ברוטו, זיכויים, מס מגיע,
-ניכויים במקור, חיוב שערוך and `יתרת מס להיום`. Report **that** number, not the skill's estimate — see
-the capital-gains warning in Step 4.
+**Leave the other spouse's cell EMPTY, never `0`.** The 040 and 043 splits (`txtMasNuka70Rashum`/`Bz`,
+`txtMasNuka71Rashum`/`Bz`) have RangeValidators that reject `0`. While one fails, שידור does nothing
+visible.
+
+**Don't promise the user a number from חישוב.** In the online 1301 system it can finish by only
+validating and recomputing the checksums (`hidSumKodsFromServer` / `hidSumKodsFromClient`), with no tax
+result; the amount then arrives in the assessment notice. If `frmResult.aspx` does appear, it gives מס
+ברוטו, זיכויים, מס מגיע, ניכויים במקור, חיוב שערוך and `יתרת מס להיום`: report that rather than the
+skill's estimate, but it only computes what was entered, so it does not prove the right annex was used.
 
 #### Saving
 - Save button: `page.click('#btnShmiraZemani')` (NOT `__doPostBack` which may lose disabled fields).
@@ -614,7 +678,7 @@ the capital-gains warning in Step 4.
 #### Document upload (מערכת צרופות)
 
 The **נספחים tab (LinkButton8) is empty** — it is not the upload route. Call `showZrufot()` from any
-data tab (it is the top-nav "העלאת מסמכים"). A gate appears in the `frmGoToZrufot` iframe warning that
+data tab (it is the top-nav "העלאת מסמכים"). It opens in the **same tab**, not a new one. A gate appears in the `frmGoToZrufot` iframe warning that
 changes are not saved on the way out: pick `rbImShmira90` (with save) and click its `btnIshur`. That
 lands on `TmDocMagrCntr/startpage.aspx`.
 
@@ -623,7 +687,8 @@ upload the skill's own `refund-report-*.md` or `form-135-filled-*.pdf`: they are
 uploading a self-generated "Form 135" carrying an estimated refund into a 1301 filing puts a wrong
 number in front of the assessor.
 
-Upload with the **file chooser**, not by setting the input directly:
+Upload with the **file chooser**, through the visible `.k-upload-button` inside the open modal, not by
+setting the input directly:
 
 ```python
 with pg.expect_file_chooser() as fc:

@@ -431,7 +431,8 @@ Ask the user for the date.
 1. Personal details tab — verify email + phone
 2. General details tab — radio buttons
 3. Income tab — salary, tax, pension, insurance fields
-4. Capital-gains annexes, if `rbl02Hon` = כן — plus `txtNumNispachim`, `txt056`
+4. Capital-gains annexes, if `rbl02Hon` = כן — plus `txtNumNispachim` and the turnover
+   field (`txt256` for 1322, `txt056` for 1399י')
 5. Children wizard — registered spouse first (`Bzr`), then spouse (`BnBtZug`); settlement wizard if relevant
 6. **חישוב** — loop until it reports no more errors; each round may need a fix on any tab
 7. Donations wizard — **always last** (values clear on any postback)
@@ -627,8 +628,9 @@ Validate each annex with its own `btnBdika`; the tab grid then shows
 `הנספח עבר בדיקה בהצלחה` per row, and `btnChazara` returns to the רווח הון tab.
 
 **Then feed the income tab summary**, or חישוב fails (see below): `txt054` = number of annexes
-(auto-set), `txt056` = total proceeds. Per the portal's own help, proceeds reported on **טופס 1399י'
-go in 056**; only נספח ג1/ג2 (1322, tradable securities) go in `txt256`.
+(auto-set), plus the total proceeds in the field that matches the annex. Per the portal's own help,
+proceeds reported on **טופס 1399י' go in `txt056`**, and those on נספח ג1/ג2 (**1322**, tradable
+securities) go in **`txt256`**.
 
 #### Run חישוב — it validates far more than בדיקה does
 
